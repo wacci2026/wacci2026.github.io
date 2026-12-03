@@ -59,35 +59,35 @@ const breakIcon = (name?: string) => {
   return null;
 };
 
-function EventCell({ event }: { event: ProgramEvent }) {
+function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
   const [flipped, setFlipped] = useState(false);
 
   if (event.kind === 'empty') {
     return <td rowSpan={event.span} className="p-1" />;
   }
 
+  // The final 15-minute slot begins at 19:00 and has no following row.
+  const endTime = timeSlots[slot + event.span] ?? '19:15';
+  const timeLabel = event.startTimeOnly ? timeSlots[slot] : `${timeSlots[slot]}–${endTime}`;
   const title = getTalkTitle(event.name);
   const interactive = Boolean(title);
   const centered = event.kind === 'break' || event.kind === 'social';
   const icon = event.kind === 'break' ? breakIcon(event.name) : null;
-  const faceBase = `rounded-xl border px-3 py-1.5 ${kindStyles[event.kind]}`;
+  const faceBase = `rounded-xl border px-3 pt-1 pb-5 ${kindStyles[event.kind]}`;
 
   const front = (
     <div
-      className={`flex h-full min-h-9 flex-col justify-center ${faceBase} ${
+      className={`relative flex h-full min-h-13 flex-col justify-center ${faceBase} ${
         centered ? 'items-center text-center' : ''
       }`}
       style={interactive ? { backfaceVisibility: 'hidden' } : undefined}
     >
       {event.label && (
-        <span
-          className={`text-[9px] font-bold uppercase tracking-wider ${
-            event.kind === 'keynote' || event.kind === 'social' ? 'text-primary-100' : 'text-gray-400'
-          }`}
-        >
-          {event.label}
-        </span>
+        <span className="text-[9px] font-bold uppercase tracking-wider">{event.label}</span>
       )}
+      <span className="absolute bottom-1 right-2 whitespace-nowrap text-[11px] font-semibold leading-none tabular-nums">
+        {timeLabel}
+      </span>
       <span
         className={`flex items-center gap-1.5 leading-snug ${
           event.kind === 'break' ? 'text-xs font-semibold' : 'text-xs md:text-sm font-bold'
@@ -109,17 +109,17 @@ function EventCell({ event }: { event: ProgramEvent }) {
 
   if (!interactive) {
     return (
-      <td rowSpan={event.span} className="p-1 align-top h-px">
+      <td rowSpan={event.span} data-kind={event.kind} className="p-1 align-top h-px">
         <div className="relative h-full">{front}</div>
       </td>
     );
   }
 
   return (
-    <td rowSpan={event.span} className="p-1 align-top h-px">
+    <td rowSpan={event.span} data-kind={event.kind} className="p-1 align-top h-px">
       <div
         tabIndex={0}
-        aria-label={`${event.label}: ${event.name} — ${title}`}
+        aria-label={`${timeLabel}, ${event.label}: ${event.name} — ${title}`}
         onMouseEnter={() => setFlipped(true)}
         onMouseLeave={() => setFlipped(false)}
         onFocus={() => setFlipped(true)}
@@ -141,7 +141,7 @@ function EventCell({ event }: { event: ProgramEvent }) {
           {/* Back face: grows downward when the title is longer than the cell. */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 flex min-h-full items-center justify-center rounded-xl border border-primary-700 bg-primary-700 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-white shadow-xl"
+            className="absolute inset-x-0 top-0 flex min-h-full flex-col items-center justify-center rounded-xl border border-primary-700 bg-primary-700 px-3 py-2 text-center text-[11px] font-semibold leading-snug text-white shadow-xl"
             style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
           >
             {title}
@@ -171,7 +171,7 @@ export default function ProgramContent() {
 
         <div className="bg-white rounded-[24px] shadow-lg shadow-gray-200/50 border border-gray-100 overflow-hidden animate-fade-up animate-delay-2">
           <div className="overflow-x-auto p-4 md:p-6">
-            <table className="w-full min-w-[880px] table-fixed border-separate border-spacing-0">
+            <table className="program-timetable w-full min-w-[880px] table-fixed border-separate border-spacing-0">
               <colgroup>
                 <col className="w-20" />
                 {programDays.map((day) => (
@@ -203,7 +203,7 @@ export default function ProgramContent() {
                     </th>
                     {programDays.map((day, dayIndex) => {
                       const event = startsBySlot[dayIndex].get(slot);
-                      return event ? <EventCell key={day.id} event={event} /> : null;
+                      return event ? <EventCell key={day.id} event={event} slot={slot} /> : null;
                     })}
                   </tr>
                 ))}

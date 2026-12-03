@@ -454,3 +454,26 @@ html {
 .floating-4 {
   animation: float-rev 6s ease-in-out infinite;
 }
+
+/* Gecko resolves percentage heights on descendants of spanning cells differently.
+   Anchor cards to the cell edges and reserve room for single-slot labels. */
+@supports (-moz-appearance: none) {
+  .program-timetable tbody tr {
+    height: 3.75rem;
+  }
+
+  .program-timetable td[rowspan] {
+    position: relative;
+  }
+
+  .program-timetable td[rowspan] > div {
+    position: absolute;
+    inset: 0.25rem;
+    height: auto;
+  }
+}
+
+/* Student cards get 4rem of space inside the padded timetable cell. */
+.program-timetable td[data-kind="student"] {
+  height: 4.5rem;
+}

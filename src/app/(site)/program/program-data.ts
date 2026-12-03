@@ -12,6 +12,7 @@ export type EventKind =
   | 'empty';
 
 export interface ProgramEvent {
+  startTimeOnly?: boolean;
   kind: EventKind;
   /** Short label shown above the name, e.g. "Keynote 1". */
   label?: string;
@@ -108,7 +109,7 @@ export const programDays: ProgramDay[] = [
       virtual('Rajesh Menon'),
       { kind: 'break', name: 'Coffee break + Poster Session', span: 7 },
       empty(6),
-      { kind: 'social', label: 'Social activity', name: 'Gala Dinner', span: 1 },
+      { kind: 'social', label: 'Social activity', name: 'Gala Dinner', span: 1, startTimeOnly: true },
     ],
   },
   {
@@ -120,8 +121,7 @@ export const programDays: ProgramDay[] = [
       keynote(6, 'Rafael Piestun'),
       student(1, 'Camila Solar'),
       coffee(2),
-      oral('Ariel Fernández', 1),
-      empty(1),
+      oral('Ariel Fernández'),
       student(2, 'Valentina Salamanca'),
       oral('Hoover Rueda-Chacón'),
       lunch(6),
@@ -134,8 +134,29 @@ export const programDays: ProgramDay[] = [
   },
 ];
 
-// Source: "Titulos.txt". Keys are speaker names; lookup ignores accents and case.
+// Titles are keyed by presenter. Lookup ignores accents and case.
 const talkTitles: Record<string, string> = {
+  'Exequiel Oliva':
+    'Physics-Guided Diffractive Wavefront Coding for Multispectral Extended Depth-of-Field Imaging',
+  'Rodrigo Muñoz': 'Progress on Deep Fourier Holographic Wavefront Sensors',
+  'Danny Luarte':
+    'Digital spectral super-resolution analysis of diffuse-reflectance hyperspectral images of pelagic fish under spectral degradation scenarios',
+  'Diego Garcia-Barajas':
+    'Spatial Grad-Based View Selection for Distilled 3D Gaussian Splatting Reconstruction',
+  'Luis Toscano':
+    'Temporal Inversion of Dissipated Thermal Traces via Spatiotemporal Dynamics and Conditional Generative Priors',
+  'Cristhian Rey Rueda':
+    'PenumbraFormer: A Transformer-based Framework for Non-Line-of-Sight Object Tracking with an Active Corner Camera',
+  'Josefa Silva':
+    'Multimodal Imaging Combining Mueller Matrix Polarimetry and Fluorescence Microscopy',
+  'Eduardo Sepulveda':
+    'Real-time ultrahigh-speed shearing Shack-Hartmann wavefront sensing for acoustic microbubble dynamics',
+  'Camila Solar':
+    'Improving Wavefront Reconstruction in Free-Space Optical Communications Through a Deep Learning-Based Pyramid Wavefront Sensor',
+  'Valentina Salamanca':
+    'Holographic Volumetry of Pollen Grains Benchmarked Against Multifocal Bright-Field Microscopy',
+  'Vladimir Cisternas':
+    'Standard Deviation of the Centroid as a Focus Metric for Event Cameras under Different Atmospheric Turbulence Conditions',
   'Felipe Guzmán': 'Neuro-Compressive Imaging',
   'Ariel Fernández':
     'Three Dimensional Reconstruction and Visualization in Computational Mueller Matrix Microscopy',
