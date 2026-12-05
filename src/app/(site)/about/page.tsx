@@ -118,7 +118,32 @@ const programCommittee = [
   },
 ];
 
-const organizingCommittee: [] = [];
+const organizingCommittee: CommitteePerson[] = [
+  {
+    name: "Alejandra García",
+    imageUrl: withBasePath("/images/organizing/Alejandra_García.jpeg"),
+  },
+  {
+    name: "Claudio Sepúlveda",
+    imageUrl: withBasePath("/images/organizing/Claudio_Sepúlveda.jpeg"),
+  },
+  {
+    name: "Fernando Gajardo",
+    imageUrl: withBasePath("/images/organizing/Fernando_Gajardo.png"),
+  },
+  {
+    name: "Javiera Carrasco",
+    imageUrl: withBasePath("/images/organizing/Javiera_Carrasco.jpeg"),
+  },
+  {
+    name: "Lukas Palma",
+    imageUrl: withBasePath("/images/organizing/Lukas_Palma.jpeg"),
+  },
+  {
+    name: "Moisés Riquelme",
+    imageUrl: withBasePath("/images/organizing/Moise_Riquelme.jpg"),
+  },
+];
 
 const partnerItems = [
   {
@@ -186,8 +211,8 @@ function TopicIcon({ index }: { index: number }) {
 
 type CommitteePerson = {
   name: string;
-  affiliation: string;
-  country: string;
+  affiliation?: string;
+  country?: string;
   imageUrl: string;
   scholarUrl?: string;
 };
@@ -271,12 +296,16 @@ function CommitteeSection({
                 <h3 className="text-2xl font-bold leading-tight">
                   {person.name}
                 </h3>
-                <p className="mt-1 text-base font-medium leading-snug text-white/85">
-                  {person.affiliation}
-                </p>
-                <p className="text-sm uppercase tracking-[0.18em] text-white/65">
-                  {person.country}
-                </p>
+                {person.affiliation && (
+                  <p className="mt-1 text-base font-medium leading-snug text-white/85">
+                    {person.affiliation}
+                  </p>
+                )}
+                {person.country && (
+                  <p className="text-sm uppercase tracking-[0.18em] text-white/65">
+                    {person.country}
+                  </p>
+                )}
               </div>
               {person.scholarUrl && (
                 <a
