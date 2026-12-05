@@ -18,6 +18,8 @@ export interface ProgramEvent {
   label?: string;
   /** Speaker name, or the event name for non-talk items. */
   name?: string;
+  videoSrc?: string;
+  menuSrc?: string;
   span: number;
 }
 
@@ -86,6 +88,7 @@ export const programDays: ProgramDay[] = [
         kind: 'social',
         label: 'Social activity',
         name: 'Visit to Termas Pucón Indómito (on-site registration required)',
+        videoSrc: '/termas/termas_pucon_video.mp4',
         span: 18,
       },
       empty(2),
@@ -109,7 +112,14 @@ export const programDays: ProgramDay[] = [
       virtual('Rajesh Menon'),
       { kind: 'break', name: 'Coffee break + Poster Session', span: 7 },
       empty(6),
-      { kind: 'social', label: 'Social activity', name: 'Gala Dinner', span: 1, startTimeOnly: true },
+      {
+        kind: 'social',
+        label: 'Social activity',
+        name: 'Gala Dinner',
+        menuSrc: '/dinner/dinner.jpeg',
+        span: 1,
+        startTimeOnly: true,
+      },
     ],
   },
   {

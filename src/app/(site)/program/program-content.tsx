@@ -1,5 +1,7 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
+import Image from 'next/image';
+import { withBasePath } from '@/lib/base-path';
 import {
   getTalkTitle,
   programDays,
@@ -59,6 +61,87 @@ const breakIcon = (name?: string) => {
   return null;
 };
 
+function ActivityModal({
+  title,
+  buttonLabel,
+  widthClass,
+  children,
+  onOpen,
+  onClose,
+}: {
+  title: string;
+  buttonLabel: string;
+  widthClass: string;
+  children: React.ReactNode;
+  onOpen?: () => void;
+  onClose?: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => {
+          dialog.current?.showModal();
+          onOpen?.();
+        }}
+        className="mt-3 cursor-pointer rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-primary-700 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        {buttonLabel}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby={titleId}
+        onClose={onClose}
+        className={`m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl bg-white p-3 text-left text-primary-700 shadow-xl backdrop:bg-black/70 sm:p-5 ${widthClass}`}
+      >
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <h2 id={titleId} className="font-bold">{title}</h2>
+          <form method="dialog">
+            <button
+              type="submit"
+              className="cursor-pointer rounded-lg bg-primary-50 px-3 py-1.5 text-sm font-semibold hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Close
+            </button>
+          </form>
+        </div>
+        {children}
+      </dialog>
+    </>
+  );
+}
+
+function ActivityVideo({ title, src }: { title: string; src: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+
+  return (
+    <ActivityModal
+      title={title}
+      buttonLabel="Watch video"
+      widthClass="max-w-7xl"
+      onOpen={() => {
+        void video.current?.play().catch(() => {
+          // The player controls remain available if playback fails.
+        });
+      }}
+      onClose={() => video.current?.pause()}
+    >
+      <video
+        ref={video}
+        src={withBasePath(src)}
+        controls
+        playsInline
+        preload="none"
+        className="aspect-video max-h-[82dvh] w-full rounded-lg bg-black object-contain"
+      />
+    </ActivityModal>
+  );
+}
+
 function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
   const [flipped, setFlipped] = useState(false);
 
@@ -96,6 +179,20 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
         {icon}
         {event.name}
       </span>
+      {event.videoSrc && (
+        <ActivityVideo title={event.name ?? 'Activity video'} src={event.videoSrc} />
+      )}
+      {event.menuSrc && (
+        <ActivityModal title="Gala Dinner Menu" buttonLabel="View menu" widthClass="max-w-3xl">
+          <Image
+            src={withBasePath(event.menuSrc)}
+            alt="Gala Dinner menu"
+            width={913}
+            height={1280}
+            className="h-auto w-full rounded-lg"
+          />
+        </ActivityModal>
+      )}
       {interactive && (
         <span
           aria-hidden="true"
@@ -109,7 +206,7 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
 
   if (!interactive) {
     return (
-      <td rowSpan={event.span} data-kind={event.kind} className="p-1 align-top h-px">
+      <td rowSpan={event.span} data-kind={event.kind} className={`p-1 align-top ${event.menuSrc ? 'h-26' : 'h-px'}`}>
         <div className="relative h-full">{front}</div>
       </td>
     );
