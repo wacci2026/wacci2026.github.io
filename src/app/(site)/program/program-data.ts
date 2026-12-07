@@ -174,6 +174,7 @@ const talkTitles: Record<string, string> = {
   'Julia Alonso': 'Quantitative Phase Imaging for Cell Dynamics',
   'Edgar Salazar':
     'X-ray Scattering Imaging: From Coded Imaging to Material Discrimination with K-edge Strategies',
+  'Eduardo Peters': 'Event-based phase retrieval',
   'Marcus Carlsson':
     'A Computational Framework for Matrix-free Second-order Optimization, Based on the Bilinear Hessian and Quadratic Envelopes',
   'Kristina Irsch':
