@@ -183,14 +183,29 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
         <ActivityVideo title={event.name ?? 'Activity video'} src={event.videoSrc} />
       )}
       {event.menuSrc && (
-        <ActivityModal title="Gala Dinner Menu" buttonLabel="View menu" widthClass="max-w-3xl">
-          <Image
-            src={withBasePath(event.menuSrc)}
-            alt="Gala Dinner menu"
-            width={913}
-            height={1280}
-            className="h-auto w-full rounded-lg"
-          />
+        <ActivityModal title="Gala Dinner Menu" buttonLabel="View menu" widthClass="max-w-5xl">
+          <div className="grid items-start gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <Image
+              src={withBasePath(event.menuSrc)}
+              alt="Gala Dinner menu"
+              width={913}
+              height={1280}
+              className="order-2 h-auto w-full rounded-lg sm:order-1"
+            />
+            <figure className="order-1 mx-auto w-full max-w-xs rounded-2xl bg-linear-to-br from-primary-800 via-primary-500 to-primary-400 p-5 text-center text-white shadow-md sm:order-2">
+              <figcaption className="mb-4">
+                <span className="block text-lg font-bold leading-tight">Choose your dinner dish</span>
+                <span className="mt-1 block text-sm text-primary-50">Scan the QR code to make your selection.</span>
+              </figcaption>
+              <Image
+                src={withBasePath('/dinner/qr_dinner.jpeg')}
+                alt="Gala Dinner QR code"
+                width={1024}
+                height={1024}
+                className="h-auto w-full rounded-xl bg-white p-2"
+              />
+            </figure>
+          </div>
         </ActivityModal>
       )}
       {interactive && (

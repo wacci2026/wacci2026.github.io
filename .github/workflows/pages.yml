@@ -54,6 +54,26 @@ jobs:
           target.write_bytes(image)
           PY
 
+      # Encode the original JPEG with gzip -c public/dinner/qr_dinner.jpeg | base64 -w 0.
+      - name: Restore dinner QR from deployment secret
+        env:
+          DINNER_QR_GZIP_BASE64: ${{ secrets.DINNER_QR_GZIP_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import gzip
+          import os
+          from pathlib import Path
+
+          encoded = os.environ.get("DINNER_QR_GZIP_BASE64", "").strip()
+          if not encoded:
+              raise SystemExit("Missing DINNER_QR_GZIP_BASE64 Actions secret. Configure it before deploying the dinner menu.")
+          image = gzip.decompress(base64.b64decode(encoded, validate=True))
+          if not image.startswith(b"\xff\xd8\xff"):
+              raise SystemExit("DINNER_QR_GZIP_BASE64 must contain a gzip-compressed, base64-encoded JPEG.")
+          Path("public/dinner/qr_dinner.jpeg").write_bytes(image)
+          PY
+
       - name: Build static site
         env:
           # Apps Script /exec URL — set in Settings → Secrets and variables → Actions → Variables
