@@ -496,6 +496,9 @@ function uploadReceipt_(input) {
       return Utilities.base64Encode(file.getBlob().getBytes()) === encoded;
     };
     const saved = function () {
+      if (!sheet.getRange(row, index('Confirmation Email Sent At')).getDisplayValue()) {
+        PropertiesService.getScriptProperties().setProperty('confirmation_pending_' + submissionId, String(Date.now()));
+      }
       if (input.saveOnly === true) {
         return { ok: true, submissionId: submissionId, receiptSaved: true, confirmationPending: true };
       }
@@ -527,6 +530,8 @@ function getSpreadsheet_() {
   if (CONFIG.SPREADSHEET_ID) return SpreadsheetApp.openById(CONFIG.SPREADSHEET_ID);
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
+    const retrySpreadsheetId = PropertiesService.getScriptProperties().getProperty('CONFIRMATION_SPREADSHEET_ID');
+    if (retrySpreadsheetId) return SpreadsheetApp.openById(retrySpreadsheetId);
     throw new Error('No spreadsheet: bind this script to the sheet or set CONFIG.SPREADSHEET_ID.');
   }
   return ss;
@@ -676,6 +681,56 @@ function sendReceiptConfirmation_(sheet, row, map, submissionId) {
       ok: true, submissionId: submissionId, receiptSaved: true, confirmationEmailSent: false,
       message: 'Your receipt is saved, but we could not send your confirmation email. Please retry or contact ' + CONFIG.CONTACT_EMAIL + '.',
     };
+  }
+}
+
+/** Run once from the editor using the account that sends confirmations. */
+function installReceiptConfirmationRetry() {
+  authorizeConfirmationEmail();
+  const properties = PropertiesService.getScriptProperties();
+  properties.setProperty('CONFIRMATION_SPREADSHEET_ID', getSpreadsheet_().getId());
+  const handler = 'retryPendingReceiptConfirmations';
+  if (!ScriptApp.getProjectTriggers().some(function (trigger) {
+    return trigger.getHandlerFunction() === handler;
+  })) {
+    ScriptApp.newTrigger(handler).timeBased().everyMinutes(5).create();
+  }
+}
+
+function retryPendingReceiptConfirmations() {
+  const properties = PropertiesService.getScriptProperties();
+  const queue = properties.getProperties();
+  const pendingKeys = Object.keys(queue).filter(function (key) {
+    return /^confirmation_pending_WACCI-[A-F0-9]{8}$/.test(key);
+  }).sort(function (a, b) { return Number(queue[a]) - Number(queue[b]); });
+  if (!pendingKeys.length) return;
+
+  const sheet = getSheet_();
+  const map = getHeaderMap_(sheet);
+  const index = function (title) { return map.index[normalizeHeader_(title)] + 1; };
+  const deadline = Date.now() + 45000;
+  for (const key of pendingKeys.slice(0, 5)) {
+    if (Date.now() >= deadline) break;
+    const submissionId = key.slice('confirmation_pending_'.length);
+    // Failed entries go to the back so they don't block newer confirmations.
+    properties.setProperty(key, String(Date.now()));
+    try {
+      const count = sheet.getLastRow() - 1;
+      const matches = count > 0 ? sheet.getRange(2, index('Submission ID'), count, 1)
+        .createTextFinder(submissionId).matchEntireCell(true).matchCase(true).findAll() : [];
+      if (matches.length !== 1) continue;
+      const row = matches[0].getRow();
+      if (sheet.getRange(row, index('Confirmation Email Sent At')).getDisplayValue()) {
+        properties.deleteProperty(key);
+        continue;
+      }
+      const receiptToken = sheet.getRange(row, index('Receipt Upload Token')).getDisplayValue();
+      const result = uploadReceipt_({ submissionId: submissionId, receiptToken: receiptToken });
+      if (result.confirmationEmailSent) properties.deleteProperty(key);
+      else if (!result.ok) console.warn('Receipt confirmation retry for ' + submissionId + ': ' + result.code);
+    } catch (err) {
+      console.error('Receipt confirmation retry failed for ' + submissionId + ': ' + err);
+    }
   }
 }
 

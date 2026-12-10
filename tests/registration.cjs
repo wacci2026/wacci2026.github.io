@@ -42,7 +42,7 @@ for (const filename of ['Code.gs', 'Code.faster.gs']) {
       console: { log() {}, warn() {}, error() {} },
       LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
       CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
-      PropertiesService: { getScriptProperties: () => ({ getProperty: key => properties.get(key) }) },
+      PropertiesService: { getScriptProperties: () => ({ getProperty: key => properties.get(key), setProperty: (key, value) => properties.set(key, value), getProperties: () => Object.fromEntries(properties), deleteProperty: key => properties.delete(key) }) },
       SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => sheet }), flush() {} },
       Utilities: { getUuid: () => require('node:crypto').randomUUID(), base64Decode: s => Array.from(Buffer.from(s, 'base64')), base64Encode: bytes => Buffer.from(bytes).toString('base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }) },
       DriveApp: { getFolderById: () => ({
@@ -185,6 +185,22 @@ for (const filename of ['Code.gs', 'Code.faster.gs']) {
     assert.equal(b.fileCount(), 3);
     assert.equal(b.context.uploadReceipt_(recovered).confirmationEmailSent, true);
     assert.equal(b.sentEmails.length, 1);
+  });
+
+  test(`${filename}: retries a pending confirmation with no browser request`, () => {
+    const b = backend();
+    const registration = b.context.saveRegistration_(base, 'registration-token');
+    const upload = { ...registration, saveOnly: true, receiptBase64: Buffer.from('%PDF-1.4\nQueued receipt').toString('base64') };
+    assert.equal(b.context.uploadReceipt_(upload).confirmationPending, true);
+    b.settings.failMail = true;
+    b.context.retryPendingReceiptConfirmations();
+    assert.equal(b.sentEmails.length, 0);
+    b.settings.failMail = false;
+    b.context.retryPendingReceiptConfirmations();
+    b.context.retryPendingReceiptConfirmations();
+    assert.equal(b.sentEmails.length, 1);
+    assert.ok(b.value('Confirmation Email Sent At'));
+    assert.equal(b.fileCount(), 1);
   });
 
   test(`${filename}: attendee HTML escapes supplied names`, () => {
