@@ -149,6 +149,7 @@ const partnerItems = [
   {
     name: "Universidad de La Frontera (UFRO)",
     imageUrl: withBasePath("/images/partners/ufro.png"),
+    href: "https://www.ufro.cl/",
   },
 ];
 
@@ -396,7 +397,12 @@ function SupportGrid({
             </div>
             <h4 className="text-base font-bold leading-snug text-gray-900">
               {item.href ? (
-                <a href={item.href} className="underline underline-offset-4 hover:text-primary-700">
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-4 hover:text-primary-700"
+                >
                   {item.name}
                 </a>
               ) : (
