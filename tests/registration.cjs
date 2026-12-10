@@ -9,12 +9,11 @@ const base = { fullName: 'Ada Lovelace', email: 'ada@example.com', institution: 
 for (const filename of ['Code.gs', 'Code.faster.gs']) {
   function backend() {
     const rows = [];
-    let files = 0;
+    const files = [];
     const sentEmails = [];
     const settings = { failMail: false, quota: 100 };
     const cache = new Map();
     const properties = new Map([['RECEIPT_FOLDER_ID', 'private-folder']]);
-    const file = { getUrl: () => 'https://drive.google.com/file/d/private-receipt/view' };
     const sheet = {
       getLastColumn: () => rows[0].length,
       getLastRow: () => rows.length,
@@ -46,11 +45,23 @@ for (const filename of ['Code.gs', 'Code.faster.gs']) {
       PropertiesService: { getScriptProperties: () => ({ getProperty: key => properties.get(key) }) },
       SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => sheet }), flush() {} },
       Utilities: { getUuid: () => require('node:crypto').randomUUID(), base64Decode: s => Array.from(Buffer.from(s, 'base64')), base64Encode: bytes => Buffer.from(bytes).toString('base64'), newBlob: (bytes, type, name) => ({ bytes, type, name }) },
-      DriveApp: { getFolderById: () => ({ getFilesByName: () => ({ hasNext: () => files > 0, next: () => file }), createFile: blob => { assert.equal(blob.type, 'application/pdf'); files++; return file; } }) },
+      DriveApp: { getFolderById: () => ({
+        getFilesByName: name => {
+          const matches = files.filter(file => file.blob.name === name);
+          return { hasNext: () => matches.length > 0, next: () => matches.shift() };
+        },
+        createFile: blob => {
+          assert.equal(blob.type, 'application/pdf');
+          const url = 'https://drive.google.com/file/d/private-receipt-' + files.length + '/view';
+          const file = { blob, trashed: false, isTrashed() { return this.trashed; }, getUrl: () => url, getBlob: () => ({ getBytes: () => blob.bytes }) };
+          files.push(file);
+          return file;
+        },
+      }) },
     });
     vm.runInContext(fs.readFileSync(`apps-script/registration/${filename}`, 'utf8'), context);
     rows.push(vm.runInContext('COLUMNS.map(c => c.title).concat("Payment Status")', context));
-    return { context, rows, sentEmails, settings, fileCount: () => files, value: name => rows[1][rows[0].indexOf(name)] };
+    return { context, rows, sentEmails, settings, files, fileCount: () => files.length, value: name => rows[1][rows[0].indexOf(name)] };
   }
 
   test(`${filename}: Chile hides only travel grant and clears stale answers`, () => {
@@ -152,6 +163,27 @@ for (const filename of ['Code.gs', 'Code.faster.gs']) {
     assert.equal(b.context.uploadReceipt_(retry).confirmationEmailSent, true);
     assert.equal(b.context.uploadReceipt_(retry).alreadyProcessed, true);
     assert.equal(b.fileCount(), 1);
+    assert.equal(b.sentEmails.length, 1);
+  });
+
+  test(`${filename}: replaces a deleted receipt before sending confirmation`, () => {
+    const b = backend();
+    const registration = b.context.saveRegistration_(base, 'registration-token');
+    const upload = { ...registration, saveOnly: true, receiptBase64: Buffer.from('%PDF-1.4\nFirst').toString('base64') };
+    assert.equal(b.context.uploadReceipt_(upload).confirmationPending, true);
+    const previousUrl = b.value('Payment Receipt PDF');
+    b.files[0].trashed = true;
+    const recovered = b.context.recoverReceipt_({ email: base.email });
+    assert.equal(recovered.ok, true);
+    const replacement = { ...upload, ...recovered, receiptBase64: Buffer.from('%PDF-1.4\nReplacement').toString('base64') };
+    assert.equal(b.context.uploadReceipt_(replacement).confirmationPending, true);
+    assert.notEqual(b.value('Payment Receipt PDF'), previousUrl);
+    assert.equal(b.sentEmails.length, 0);
+    assert.equal(b.context.uploadReceipt_(replacement).ok, true);
+    assert.equal(b.fileCount(), 2);
+    assert.equal(b.context.uploadReceipt_(upload).ok, true);
+    assert.equal(b.fileCount(), 3);
+    assert.equal(b.context.uploadReceipt_(recovered).confirmationEmailSent, true);
     assert.equal(b.sentEmails.length, 1);
   });
 

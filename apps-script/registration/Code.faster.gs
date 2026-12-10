@@ -421,6 +421,20 @@ function cachedResponse_(cache, cacheKey) {
   return previous;
 }
 
+function receiptFiles_(submissionId) {
+  const folderId = PropertiesService.getScriptProperties().getProperty('RECEIPT_FOLDER_ID');
+  if (!folderId) return null;
+  const folder = DriveApp.getFolderById(folderId);
+  const filename = submissionId + '-receipt.pdf';
+  const iterator = folder.getFilesByName(filename);
+  const files = [];
+  while (iterator.hasNext()) {
+    const file = iterator.next();
+    if (!file.isTrashed()) files.push(file);
+  }
+  return { folder: folder, filename: filename, files: files };
+}
+
 function recoverReceipt_(input) {
   const email = str_(input.email).toLowerCase();
   if (email.length > LIMITS.email || !EMAIL_REGEX.test(email)) {
@@ -443,9 +457,13 @@ function recoverReceipt_(input) {
     if (matches.length !== 1) return unavailable;
     const row = matches[0];
     const submissionId = sheet.getRange(row, index('Submission ID')).getDisplayValue();
-    if (!/^WACCI-[A-F0-9]{8}$/.test(submissionId) ||
-        sheet.getRange(row, index('Payment Receipt PDF')).getDisplayValue()) {
-      return unavailable;
+    if (!/^WACCI-[A-F0-9]{8}$/.test(submissionId)) return unavailable;
+    const previousUrl = sheet.getRange(row, index('Payment Receipt PDF')).getDisplayValue();
+    if (previousUrl) {
+      const storage = receiptFiles_(submissionId);
+      if (!storage || storage.files.some(function (file) { return file.getUrl() === previousUrl; })) {
+        return unavailable;
+      }
     }
 
     const cache = CacheService.getScriptCache();
@@ -476,14 +494,21 @@ function uploadReceipt_(input) {
       .createTextFinder(submissionId).matchEntireCell(true).matchCase(true).findAll() : [];
     if (matches.length !== 1) return fail_('UNAUTHORIZED', 'Invalid receipt upload reference.');
     const row = matches[0].getRow();
-    if (sheet.getRange(row, index('Receipt Upload Token')).getDisplayValue() !== receiptToken &&
+    const originalToken = sheet.getRange(row, index('Receipt Upload Token')).getDisplayValue() === receiptToken;
+    if (!originalToken &&
         CacheService.getScriptCache().get('receipt_recovery_' + submissionId) !== receiptToken) {
       return fail_('UNAUTHORIZED', 'Invalid receipt upload reference.');
     }
-    if (sheet.getRange(row, index('Payment Receipt PDF')).getDisplayValue()) {
-      return sendReceiptConfirmation_(sheet, row, map, submissionId);
-    }
+    const receiptCell = sheet.getRange(row, index('Payment Receipt PDF'));
+    const previousUrl = receiptCell.getDisplayValue();
     const encoded = typeof input.receiptBase64 === 'string' ? input.receiptBase64 : '';
+    if (input.receiptBase64 === undefined && previousUrl) {
+      const storage = receiptFiles_(submissionId);
+      if (storage && storage.files.some(function (file) { return file.getUrl() === previousUrl; })) {
+        return sendReceiptConfirmation_(sheet, row, map, submissionId);
+      }
+      return fail_('INVALID_RECEIPT', 'The saved receipt is missing. Please upload the PDF again.');
+    }
     if (!encoded || encoded.length > 4 * Math.ceil(CONFIG.MAX_RECEIPT_BYTES / 3) ||
         encoded.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
       return fail_('INVALID_RECEIPT', 'Please upload a PDF no larger than 5 MB.');
@@ -495,21 +520,36 @@ function uploadReceipt_(input) {
         String.fromCharCode.apply(null, bytes.slice(0, 5)) !== '%PDF-') {
       return fail_('INVALID_RECEIPT', 'Please upload a valid PDF no larger than 5 MB.');
     }
-    const folderId = PropertiesService.getScriptProperties().getProperty('RECEIPT_FOLDER_ID');
-    if (!folderId) return fail_('NOT_CONFIGURED', 'Receipt uploads are not available yet. Please contact ' + CONFIG.CONTACT_EMAIL + '.');
-    const folder = DriveApp.getFolderById(folderId);
-    const filename = submissionId + '-receipt.pdf';
-    // Reuse the file if a previous upload saved it but failed to update the Sheet.
-    const existing = folder.getFilesByName(filename);
-    const file = existing.hasNext() ? existing.next() : folder.createFile(Utilities.newBlob(bytes, 'application/pdf', filename));
+    const storage = receiptFiles_(submissionId);
+    if (!storage) return fail_('NOT_CONFIGURED', 'Receipt uploads are not available yet. Please contact ' + CONFIG.CONTACT_EMAIL + '.');
+
+    const linkedFile = storage.files.find(function (file) { return file.getUrl() === previousUrl; });
+    const sameReceipt = function (file) {
+      return Utilities.base64Encode(file.getBlob().getBytes()) === encoded;
+    };
+    const saved = function () {
+      if (input.saveOnly === true) {
+        return { ok: true, submissionId: submissionId, receiptSaved: true, confirmationPending: true };
+      }
+      return sendReceiptConfirmation_(sheet, row, map, submissionId);
+    };
+    if (linkedFile && sameReceipt(linkedFile)) return saved();
+    if (linkedFile && !originalToken) {
+      return fail_('RECEIPT_EXISTS', 'A receipt is already saved. Contact ' + CONFIG.CONTACT_EMAIL + ' if you need to replace it.');
+    }
+
+    // New content gets a new Drive file. Reuse an identical file on retries.
+    const file = storage.files.find(function (candidate) {
+      return candidate !== linkedFile && sameReceipt(candidate);
+    }) || storage.folder.createFile(Utilities.newBlob(bytes, 'application/pdf', storage.filename));
     sheet.getRange(row, index('Receipt Uploaded At')).setValue(new Date());
     if (map.index[normalizeHeader_('Payment Status')] !== undefined) {
       sheet.getRange(row, index('Payment Status')).setValue('Receipt received — pending review');
     }
-    // Write the link last: this is the marker used for safe retries.
-    sheet.getRange(row, index('Payment Receipt PDF')).setValue(file.getUrl());
+    // Publish the replacement only after its file exists in Drive.
+    receiptCell.setValue(file.getUrl());
     SpreadsheetApp.flush();
-    return sendReceiptConfirmation_(sheet, row, map, submissionId);
+    return saved();
   } finally {
     lock.releaseLock();
   }

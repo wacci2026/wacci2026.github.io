@@ -1,5 +1,5 @@
 'use client';
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useRef } from 'react';
 import Image from 'next/image';
 import { withBasePath } from '@/lib/base-path';
 import {
@@ -31,6 +31,13 @@ const startsBySlot = programDays.map((day) => {
   }
   return starts;
 });
+
+const endOfProgram = '19:15';
+
+function minutesSinceMidnight(time: string) {
+  const [hour, minute] = time.split(':').map(Number);
+  return hour * 60 + minute;
+}
 
 function CoffeeIcon() {
   return (
@@ -143,14 +150,12 @@ function ActivityVideo({ title, src }: { title: string; src: string }) {
 }
 
 function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
-  const [flipped, setFlipped] = useState(false);
-
   if (event.kind === 'empty') {
     return <td rowSpan={event.span} className="p-1" />;
   }
 
   // The final 15-minute slot begins at 19:00 and has no following row.
-  const endTime = timeSlots[slot + event.span] ?? '19:15';
+  const endTime = timeSlots[slot + event.span] ?? endOfProgram;
   const timeLabel = event.startTimeOnly ? timeSlots[slot] : `${timeSlots[slot]}–${endTime}`;
   const title = getTalkTitle(event.name);
   const interactive = Boolean(title);
@@ -160,7 +165,7 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
 
   const front = (
     <div
-      className={`relative flex h-full min-h-13 flex-col justify-center ${faceBase} ${
+      className={`relative flex h-full flex-col justify-center ${faceBase} ${
         centered ? 'items-center text-center' : ''
       }`}
       style={interactive ? { backfaceVisibility: 'hidden' } : undefined}
@@ -183,30 +188,32 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
         <ActivityVideo title={event.name ?? 'Activity video'} src={event.videoSrc} />
       )}
       {event.menuSrc && (
-        <ActivityModal title="Gala Dinner Menu" buttonLabel="View menu" widthClass="max-w-5xl">
-          <div className="grid items-start gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <Image
-              src={withBasePath(event.menuSrc)}
-              alt="Gala Dinner menu"
-              width={913}
-              height={1280}
-              className="order-2 h-auto w-full rounded-lg sm:order-1"
-            />
-            <figure className="order-1 mx-auto w-full max-w-xs rounded-2xl bg-linear-to-br from-primary-800 via-primary-500 to-primary-400 p-5 text-center text-white shadow-md sm:order-2">
-              <figcaption className="mb-4">
-                <span className="block text-lg font-bold leading-tight">Choose your dinner dish</span>
-                <span className="mt-1 block text-sm text-primary-50">Scan the QR code to make your selection.</span>
-              </figcaption>
+        <div className="absolute bottom-1 left-2 [&>button]:mt-0 [&>button]:py-0.5">
+          <ActivityModal title="Gala Dinner Menu" buttonLabel="View menu" widthClass="max-w-5xl">
+            <div className="grid items-start gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <Image
-                src={withBasePath('/dinner/qr_dinner.jpeg')}
-                alt="Gala Dinner QR code"
-                width={1024}
-                height={1024}
-                className="h-auto w-full rounded-xl bg-white p-2"
+                src={withBasePath(event.menuSrc)}
+                alt="Gala Dinner menu"
+                width={913}
+                height={1280}
+                className="order-2 h-auto w-full rounded-lg sm:order-1"
               />
-            </figure>
-          </div>
-        </ActivityModal>
+              <figure className="order-1 mx-auto w-full max-w-xs rounded-2xl bg-linear-to-br from-primary-800 via-primary-500 to-primary-400 p-5 text-center text-white shadow-md sm:order-2">
+                <figcaption className="mb-4">
+                  <span className="block text-lg font-bold leading-tight">Choose your dinner dish</span>
+                  <span className="mt-1 block text-sm text-primary-50">Scan the QR code to make your selection.</span>
+                </figcaption>
+                <Image
+                  src={withBasePath('/dinner/qr_dinner.jpeg')}
+                  alt="Gala Dinner QR code"
+                  width={1024}
+                  height={1024}
+                  className="h-auto w-full rounded-xl bg-white p-2"
+                />
+              </figure>
+            </div>
+          </ActivityModal>
+        </div>
       )}
       {interactive && (
         <span
@@ -221,33 +228,22 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
 
   if (!interactive) {
     return (
-      <td rowSpan={event.span} data-kind={event.kind} className={`p-1 align-top ${event.menuSrc ? 'h-26' : 'h-px'}`}>
+      <td rowSpan={event.span} className="p-1 align-top">
         <div className="relative h-full">{front}</div>
       </td>
     );
   }
 
   return (
-    <td rowSpan={event.span} data-kind={event.kind} className="p-1 align-top h-px">
+    <td rowSpan={event.span} className="p-1 align-top">
       <div
         tabIndex={0}
         aria-label={`${timeLabel}, ${event.label}: ${event.name} — ${title}`}
-        onMouseEnter={() => setFlipped(true)}
-        onMouseLeave={() => setFlipped(false)}
-        onFocus={() => setFlipped(true)}
-        onBlur={() => setFlipped(false)}
-        className={`relative h-full cursor-help rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300 ${
-          flipped ? 'z-30' : 'z-0'
-        }`}
+        className="program-talk relative z-0 h-full cursor-help rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300"
         style={{ perspective: '1200px' }}
       >
         <div
-          className="relative h-full"
-          style={{
-            transformStyle: 'preserve-3d',
-            transition: 'transform 800ms cubic-bezier(0.4, 0, 0.2, 1)',
-            transform: flipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
-          }}
+          className="program-talk-faces pointer-events-none relative h-full"
         >
           {front}
           {/* Back face: grows downward when the title is longer than the cell. */}
@@ -308,17 +304,21 @@ export default function ProgramContent() {
                 </tr>
               </thead>
               <tbody>
-                {timeSlots.map((time, slot) => (
-                  <tr key={time}>
-                    <th scope="row" className="p-1 pr-3 text-left align-top">
-                      <span className="text-xs font-bold text-primary-500 tabular-nums">{time}</span>
-                    </th>
-                    {programDays.map((day, dayIndex) => {
-                      const event = startsBySlot[dayIndex].get(slot);
-                      return event ? <EventCell key={day.id} event={event} slot={slot} /> : null;
-                    })}
-                  </tr>
-                ))}
+                {timeSlots.map((time, slot) => {
+                  const nextTime = timeSlots[slot + 1] ?? endOfProgram;
+                  const minutes = minutesSinceMidnight(nextTime) - minutesSinceMidnight(time);
+                  return (
+                    <tr key={time} style={{ height: `${minutes * 0.3}rem` }}>
+                      <th scope="row" className="p-1 pr-3 text-left align-top">
+                        <span className="text-xs font-bold text-primary-500 tabular-nums">{time}</span>
+                      </th>
+                      {programDays.map((day, dayIndex) => {
+                        const event = startsBySlot[dayIndex].get(slot);
+                        return event ? <EventCell key={day.id} event={event} slot={slot} /> : null;
+                      })}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

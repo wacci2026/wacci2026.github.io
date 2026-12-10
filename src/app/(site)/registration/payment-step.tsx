@@ -14,6 +14,7 @@ export default function PaymentStep({ submissionId, receiptToken, email, onRegis
   const [qrUnavailable, setQrUnavailable] = useState(false);
 
   async function submitReceipt(receiptBase64?: string) {
+    let confirmationPending = false;
     setUploading(true);
     setError('');
     const controller = new AbortController();
@@ -22,7 +23,7 @@ export default function PaymentStep({ submissionId, receiptToken, email, onRegis
       const response = await fetch(REGISTRATION_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'uploadReceipt', submissionId, receiptToken, receiptBase64 }),
+        body: JSON.stringify({ action: 'uploadReceipt', submissionId, receiptToken, receiptBase64, saveOnly: Boolean(receiptBase64) }),
         redirect: 'follow',
         signal: controller.signal,
       });
@@ -30,14 +31,18 @@ export default function PaymentStep({ submissionId, receiptToken, email, onRegis
       if (!result.ok) throw new Error(result.message || 'The receipt could not be saved. Please try again.');
       setSaved(true);
       setEmailSent(result.confirmationEmailSent === true);
+      confirmationPending = result.confirmationPending === true;
     } catch (err) {
       setError(err instanceof Error && err.name !== 'AbortError'
         ? err.message
-        : 'The server took too long to respond. Please retry; your registration will not be duplicated.');
+        : receiptBase64
+          ? 'The server did not confirm the receipt upload in time. Please retry with the same PDF.'
+          : 'Your receipt is saved. The server did not confirm email delivery in time.');
     } finally {
       clearTimeout(timeout);
       setUploading(false);
     }
+    if (confirmationPending) await submitReceipt();
   }
 
   async function uploadReceipt(e: React.FormEvent<HTMLFormElement>) {
@@ -84,6 +89,7 @@ export default function PaymentStep({ submissionId, receiptToken, email, onRegis
           <p>A confirmation email with your registration details and a PDF attachment has been sent to <strong>{email}</strong>. Please check your inbox and spam folder.</p>
         ) : (
           <div className="space-y-3">
+            {error && <p role="alert" className="text-red-600">{error}</p>}
             <button type="button" disabled={uploading} onClick={() => submitReceipt()} className="rounded-xl bg-primary-500 px-5 py-3 font-semibold text-white disabled:opacity-60">
               {uploading ? 'Sending confirmation…' : 'Retry confirmation email'}
             </button>
@@ -115,7 +121,7 @@ export default function PaymentStep({ submissionId, receiptToken, email, onRegis
         <input id={id} type="file" accept="application/pdf,.pdf" required disabled={uploading} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(''); }} aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`} aria-invalid={Boolean(error)} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-4 file:py-2" />
         <p id={`${id}-help`} className="text-sm">Your receipt will be stored for the organizing committee and linked to your registration.</p>
         {error && <p id={`${id}-error`} role="alert" className="text-sm text-red-600">{error}</p>}
-        <button type="submit" disabled={uploading || !file} className="rounded-xl bg-primary-500 px-5 py-3 font-semibold text-white disabled:opacity-60">{uploading ? 'Saving receipt and sending confirmation…' : 'Upload receipt'}</button>
+        <button type="submit" disabled={uploading || !file} className="rounded-xl bg-primary-500 px-5 py-3 font-semibold text-white disabled:opacity-60">{uploading ? 'Saving receipt…' : 'Upload receipt'}</button>
       </form>
     </section>
   );

@@ -455,25 +455,26 @@ html {
   animation: float-rev 6s ease-in-out infinite;
 }
 
-/* Gecko resolves percentage heights on descendants of spanning cells differently.
-   Anchor cards to the cell edges and reserve room for single-slot labels. */
-@supports (-moz-appearance: none) {
-  .program-timetable tbody tr {
-    height: 3.75rem;
-  }
-
-  .program-timetable td[rowspan] {
-    position: relative;
-  }
-
-  .program-timetable td[rowspan] > div {
-    position: absolute;
-    inset: 0.25rem;
-    height: auto;
-  }
+/* Use the timed rows to size cards, independently of their content. */
+.program-timetable td[rowspan] {
+  position: relative;
 }
 
-/* Student cards get 4rem of space inside the padded timetable cell. */
-.program-timetable td[data-kind="student"] {
-  height: 4.5rem;
+.program-timetable td[rowspan] > div {
+  position: absolute;
+  inset: 0.25rem;
+  height: auto;
+}
+
+.program-talk-faces {
+  transform-style: preserve-3d;
+  transition: transform 800ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.program-talk:is(:hover, :focus) {
+  z-index: 30;
+}
+
+.program-talk:is(:hover, :focus) > .program-talk-faces {
+  transform: rotateY(180deg);
 }

@@ -47,12 +47,14 @@ async function upload(component) {
 }
 
 test('successful upload switches to thank-you view with email address and no payment QR', async () => {
-  const c = paymentStep([{ ok: true, receiptSaved: true, confirmationEmailSent: true }]);
+  const c = paymentStep([{ ok: true, receiptSaved: true, confirmationPending: true }, { ok: true, receiptSaved: true, confirmationEmailSent: true }]);
   assert.match(c.markup(), /QR_pago_WACCI/);
   assert.doesNotMatch(c.markup(), /Register another person/);
   await upload(c);
   assert.match(c.markup(), /Thank you for registering!/);
   assert.match(c.markup(), /ada@example.com/);
+  assert.equal(c.requests[0].saveOnly, true);
+  assert.equal(c.requests[1].receiptBase64, undefined);
   assert.match(c.markup(), /has been sent/);
   assert.doesNotMatch(c.markup(), /QR_pago_WACCI|type="file"|text-emerald/);
   find(c.render(), node => node.type === 'button' && node.props.children === 'Register another person').props.onClick();

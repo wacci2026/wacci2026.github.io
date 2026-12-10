@@ -132,9 +132,9 @@ export const programDays: ProgramDay[] = [
       student(1, 'Camila Solar'),
       coffee(2),
       oral('Ariel Fernández'),
-      student(2, 'Valentina Salamanca'),
+      oral('Dario Pérez'),
       oral('Hoover Rueda-Chacón'),
-      lunch(6),
+      lunch(5),
       keynote(7, 'Julia Alonso'),
       student(3, 'Vladimir Cisternas'),
       { kind: 'ceremony', name: 'Awards ceremony', span: 1 },
@@ -163,11 +163,13 @@ const talkTitles: Record<string, string> = {
     'Real-time ultrahigh-speed shearing Shack-Hartmann wavefront sensing for acoustic microbubble dynamics',
   'Camila Solar':
     'Improving Wavefront Reconstruction in Free-Space Optical Communications Through a Deep Learning-Based Pyramid Wavefront Sensor',
-  'Valentina Salamanca':
-    'Holographic Volumetry of Pollen Grains Benchmarked Against Multifocal Bright-Field Microscopy',
+  'Dario Pérez':
+    'Direct testing of turbulence statistics with kilohertz complex-field reconstruction',
   'Vladimir Cisternas':
     'Standard Deviation of the Centroid as a Focus Metric for Event Cameras under Different Atmospheric Turbulence Conditions',
   'Felipe Guzmán': 'Neuro-Compressive Imaging',
+  'Juan Pablo Staforelli':
+    'From optical traps to honey: a sweet journey through optics, machine vision and deep learning',
   'Ariel Fernández':
     'Three Dimensional Reconstruction and Visualization in Computational Mueller Matrix Microscopy',
   'Nelson Díaz': 'Snapshot Imaging and Wavefront Coding in Higher Dimensions',
