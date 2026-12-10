@@ -55,7 +55,7 @@ test('successful upload switches to thank-you view with email address and no pay
   assert.match(c.markup(), /ada@example.com/);
   assert.equal(c.requests[0].saveOnly, true);
   assert.equal(c.requests[1].receiptBase64, undefined);
-  assert.match(c.markup(), /has been sent/);
+  assert.match(c.markup(), /submitted to Gmail for delivery/);
   assert.doesNotMatch(c.markup(), /QR_pago_WACCI|type="file"|text-emerald/);
   find(c.render(), node => node.type === 'button' && node.props.children === 'Register another person').props.onClick();
   assert.equal(c.registrations(), 1);
@@ -65,10 +65,11 @@ test('email failure still hides QR; retry sends only the existing registration c
   const c = paymentStep([{ ok: true, receiptSaved: true, confirmationEmailSent: false, message: 'Your receipt is saved. We could not confirm that your email was sent. Please retry or contact wacci2026@gmail.com.' }, { ok: true, receiptSaved: true, confirmationEmailSent: true }]);
   await upload(c);
   assert.match(c.markup(), /Thank you for registering!/);
-  assert.doesNotMatch(c.markup(), /QR_pago_WACCI|has been sent|We could not confirm|Please retry or contact/);
+  assert.match(c.markup(), /has not been marked as sent/);
+  assert.doesNotMatch(c.markup(), /QR_pago_WACCI|submitted to Gmail for delivery/);
   const retry = find(c.render(), node => node.type === 'button' && node.props.children === 'Retry confirmation email');
   await retry.props.onClick();
-  assert.match(c.markup(), /has been sent/);
+  assert.match(c.markup(), /submitted to Gmail for delivery/);
   assert.equal(c.requests.length, 2);
   assert.ok(c.requests[0].receiptBase64);
   assert.equal(c.requests[1].receiptBase64, undefined);
@@ -78,5 +79,5 @@ test('failed receipt upload keeps payment step and does not claim completion or 
   const c = paymentStep([{ ok: false, message: 'Upload failed.' }]);
   await upload(c);
   assert.match(c.markup(), /QR_pago_WACCI|Upload failed/);
-  assert.doesNotMatch(c.markup(), /Thank you for registering!|has been sent|Register another person/);
+  assert.doesNotMatch(c.markup(), /Thank you for registering!|submitted to Gmail for delivery|Register another person/);
 });

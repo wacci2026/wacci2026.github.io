@@ -148,6 +148,9 @@ function doPost(e) {
     if (input.action === 'resumeReceiptUpload') {
       return json_(recoverReceipt_(input));
     }
+    if (input.action === 'requestReceiptConfirmation') {
+      return json_(requestReceiptConfirmation_(input));
+    }
     if (input.action && input.action !== 'register') return json_(fail_('BAD_REQUEST', 'Unknown action.'));
 
     const result = validate_(input);
@@ -403,6 +406,43 @@ function receiptFiles_(submissionId) {
   return { folder: folder, filename: filename, files: files };
 }
 
+function findUniqueRegistrationRowByEmail_(sheet, emailColumn, email) {
+  const count = sheet.getLastRow() - 1;
+  const emails = count > 0 ? sheet.getRange(2, emailColumn, count, 1).getDisplayValues() : [];
+  let row = 0;
+  for (let i = 0; i < emails.length; i++) {
+    if (str_(emails[i][0]).toLowerCase() !== email) continue;
+    if (row) return 0;
+    row = i + 2;
+  }
+  return row;
+}
+
+function requestReceiptConfirmation_(input) {
+  const email = str_(input.email).toLowerCase();
+  if (email.length > LIMITS.email || !EMAIL_REGEX.test(email)) {
+    return fail_('INVALID_EMAIL', 'Enter the email address you used to register.');
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(CONFIG.LOCK_TIMEOUT_MS)) return fail_('BUSY', 'The server is busy. Please try again.');
+  try {
+    const sheet = getSheet_();
+    const map = getHeaderMap_(sheet);
+    const index = function (title) { return map.index[normalizeHeader_(title)] + 1; };
+    const row = findUniqueRegistrationRowByEmail_(sheet, index('Email'), email);
+    if (row && sheet.getRange(row, index('Payment Receipt PDF')).getDisplayValue()) {
+      const submissionId = sheet.getRange(row, index('Submission ID')).getDisplayValue();
+      if (/^WACCI-[A-F0-9]{8}$/.test(submissionId)) {
+        queueReceiptConfirmation_(sheet, row, map, submissionId);
+      }
+    }
+    // Return the same response without exposing registration status or credentials.
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function recoverReceipt_(input) {
   const email = str_(input.email).toLowerCase();
   if (email.length > LIMITS.email || !EMAIL_REGEX.test(email)) {
@@ -416,14 +456,8 @@ function recoverReceipt_(input) {
     const sheet = getSheet_();
     const map = getHeaderMap_(sheet);
     const index = function (title) { return map.index[normalizeHeader_(title)] + 1; };
-    const count = sheet.getLastRow() - 1;
-    const emails = count > 0 ? sheet.getRange(2, index('Email'), count, 1).getDisplayValues() : [];
-    const matches = [];
-    for (let i = 0; i < emails.length; i++) {
-      if (str_(emails[i][0]).toLowerCase() === email) matches.push(i + 2);
-    }
-    if (matches.length !== 1) return unavailable;
-    const row = matches[0];
+    const row = findUniqueRegistrationRowByEmail_(sheet, index('Email'), email);
+    if (!row) return unavailable;
     const submissionId = sheet.getRange(row, index('Submission ID')).getDisplayValue();
     if (!/^WACCI-[A-F0-9]{8}$/.test(submissionId)) return unavailable;
     const previousUrl = sheet.getRange(row, index('Payment Receipt PDF')).getDisplayValue();
@@ -473,6 +507,7 @@ function uploadReceipt_(input) {
     if (input.receiptBase64 === undefined && previousUrl) {
       const storage = receiptFiles_(submissionId);
       if (storage && storage.files.some(function (file) { return file.getUrl() === previousUrl; })) {
+        queueReceiptConfirmation_(sheet, row, map, submissionId);
         return sendReceiptConfirmation_(sheet, row, map, submissionId);
       }
       return fail_('INVALID_RECEIPT', 'The saved receipt is missing. Please upload the PDF again.');
@@ -496,9 +531,7 @@ function uploadReceipt_(input) {
       return Utilities.base64Encode(file.getBlob().getBytes()) === encoded;
     };
     const saved = function () {
-      if (!sheet.getRange(row, index('Confirmation Email Sent At')).getDisplayValue()) {
-        PropertiesService.getScriptProperties().setProperty('confirmation_pending_' + submissionId, String(Date.now()));
-      }
+      queueReceiptConfirmation_(sheet, row, map, submissionId);
       if (input.saveOnly === true) {
         return { ok: true, submissionId: submissionId, receiptSaved: true, confirmationPending: true };
       }
@@ -594,9 +627,10 @@ function confirmationDetails_(sheet, row, map) {
     ['Position', 'Position'],
     ['Registration Fee', 'Selected registration fee'],
   ];
+  const values = sheet.getRange(row, 1, 1, map.width).getDisplayValues()[0];
   return fields.map(function (field) {
     const column = map.index[normalizeHeader_(field[0])];
-    return [field[1], sheet.getRange(row, column + 1).getDisplayValue()];
+    return [field[1], values[column]];
   }).filter(function (field) { return field[1] !== ''; });
 }
 
@@ -619,9 +653,9 @@ function confirmationPdfHtml_(details, logo, destination) {
     '.details th{width:33%;background:#f1f7f9;font-weight:bold}.details tr{page-break-inside:avoid}' +
     '.footer{margin-top:18pt;border-top:1pt solid #dbe7eb;padding-top:10pt;font-size:9pt;color:#496774}' +
     '</style></head><body>' +
-    '<table class="brand"><tr><td><img src="' + logo + '" width="122" height="64" alt="WACCI logo"></td>' +
+    '<table class="brand"><tr>' + (logo ? '<td><img src="' + logo + '" width="122" height="64" alt="WACCI logo"></td>' : '') +
     '<td class="event">WACCI 2026<br><span style="font-size:10pt;font-weight:normal">Pucón, Chile · December 14-17, 2026</span></td></tr></table>' +
-    '<img class="destination" src="' + destination + '" alt="Pucón waterfront and Villarrica volcano">' +
+    (destination ? '<img class="destination" src="' + destination + '" alt="Pucón waterfront and Villarrica volcano">' : '') +
     '<p class="eyebrow">REGISTRATION CONFIRMATION</p><h1>See you in Pucón!</h1>' +
     '<p>Thank you for completing your registration and submitting your receipt. We look forward to welcoming you to WACCI 2026.</p>' +
     '<table class="details">' + rows + '</table>' +
@@ -630,12 +664,56 @@ function confirmationPdfHtml_(details, logo, destination) {
 }
 
 function confirmationImage_(url) {
-  const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-  if (response.getResponseCode() !== 200) throw new Error('Confirmation branding image could not be loaded.');
-  const blob = response.getBlob();
-  const type = blob.getContentType();
-  if (!/^image\/(png|jpeg|webp)$/.test(type)) throw new Error('Invalid confirmation branding image.');
-  return 'data:' + type + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  try {
+    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    if (response.getResponseCode() !== 200) throw new Error('HTTP ' + response.getResponseCode());
+    const blob = response.getBlob();
+    const type = blob.getContentType();
+    if (!/^image\/(png|jpeg|webp)$/.test(type)) throw new Error('Invalid image content type.');
+    return 'data:' + type + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  } catch (err) {
+    console.warn('Confirmation branding unavailable: ' + url + ': ' + err);
+    return '';
+  }
+}
+
+function confirmationPdf_(details, filename) {
+  const logo = confirmationImage_(CONFIG.CONFIRMATION_LOGO_URL);
+  const destination = confirmationImage_(CONFIG.CONFIRMATION_BANNER_URL);
+  const render = function (html) {
+    return HtmlService.createHtmlOutput(html).getBlob().getAs('application/pdf').setName(filename);
+  };
+  try {
+    return render(confirmationPdfHtml_(details, logo, destination));
+  } catch (err) {
+    if (!logo && !destination) throw err;
+    console.warn('Branded confirmation PDF conversion failed; retrying without images: ' + err);
+    return render(confirmationPdfHtml_(details, '', ''));
+  }
+}
+
+function confirmationSenderOptions_() {
+  const sender = CONFIG.CONFIRMATION_FROM.trim().toLowerCase();
+  const effectiveEmail = Session.getEffectiveUser().getEmail().trim().toLowerCase();
+  const aliases = GmailApp.getAliases();
+  if (sender === effectiveEmail) return {};
+  const alias = aliases.find(function (value) { return value.toLowerCase() === sender; });
+  if (!alias) {
+    throw new Error('Run the deployment and trigger as ' + sender + ' or configure it as a verified Gmail send-as address.');
+  }
+  return { from: alias };
+}
+
+function queueReceiptConfirmation_(sheet, row, map, submissionId) {
+  const sentColumn = map.index[normalizeHeader_('Confirmation Email Sent At')] + 1;
+  if (sheet.getRange(row, sentColumn).getDisplayValue()) return;
+  try {
+    const properties = PropertiesService.getScriptProperties();
+    const key = 'confirmation_pending_' + submissionId;
+    if (!properties.getProperty(key)) properties.setProperty(key, String(Date.now()));
+  } catch (err) {
+    console.error('Receipt confirmation queue failed for ' + submissionId + ': ' + err);
+  }
 }
 
 /** Receipt persistence succeeds independently of email delivery; retries never upload it twice. */
@@ -644,39 +722,39 @@ function sendReceiptConfirmation_(sheet, row, map, submissionId) {
   if (sentCell.getDisplayValue()) {
     return { ok: true, submissionId: submissionId, receiptSaved: true, confirmationEmailSent: true, alreadyProcessed: true };
   }
+  let stage = 'recipient';
   try {
-    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('Email quota exhausted.');
-    const sender = CONFIG.CONFIRMATION_FROM;
-    const sendOptions = {};
-    if (Session.getEffectiveUser().getEmail().toLowerCase() !== sender) {
-      if (!GmailApp.getAliases().includes(sender)) {
-        throw new Error('Configure ' + sender + ' as a verified Gmail send-as address.');
-      }
-      sendOptions.from = sender;
-    }
     const details = confirmationDetails_(sheet, row, map);
     const email = sheet.getRange(row, map.index[normalizeHeader_('Email')] + 1).getDisplayValue().trim();
     const name = sheet.getRange(row, map.index[normalizeHeader_('Full Name')] + 1).getDisplayValue();
     if (!EMAIL_REGEX.test(email)) throw new Error('Invalid registration email.');
-    const html = confirmationPdfHtml_(details, confirmationImage_(CONFIG.CONFIRMATION_LOGO_URL), confirmationImage_(CONFIG.CONFIRMATION_BANNER_URL));
-    const pdf = HtmlService.createHtmlOutput(html).getBlob().getAs('application/pdf').setName(submissionId + '-registration.pdf');
+
+    stage = 'sender';
+    const sendOptions = confirmationSenderOptions_();
+    stage = 'quota';
+    if (MailApp.getRemainingDailyQuota() < 1) throw new Error('Email quota exhausted.');
+    stage = 'pdf';
+    const pdf = confirmationPdf_(details, submissionId + '-registration.pdf');
     const detailText = details.map(function (field) { return field[0] + ': ' + field[1]; }).join('\n');
     const subject = 'WACCI 2026 - Registration confirmation (' + submissionId + ')';
     const body = 'Dear ' + name + ',\n\nThank you for completing your WACCI 2026 registration and submitting your receipt.\n' +
         'We look forward to welcoming you in Pucón, Chile, December 14-17, 2026.\n\n' + detailText +
         '\n\nYour registration confirmation PDF is attached. Please keep it for your records.\n\n' +
         'Questions or corrections? ' + CONFIG.CONTACT_EMAIL + '\n\nWACCI 2026 Organizing Committee';
+    stage = 'gmail';
     GmailApp.sendEmail(email, subject, body, {
       ...sendOptions,
       name: 'WACCI 2026 Organizing Committee',
       replyTo: CONFIG.CONTACT_EMAIL,
       attachments: [pdf],
     });
+    stage = 'sent timestamp';
     sentCell.setValue(new Date());
     SpreadsheetApp.flush();
+    console.log('Gmail accepted receipt confirmation for ' + submissionId);
     return { ok: true, submissionId: submissionId, receiptSaved: true, confirmationEmailSent: true };
   } catch (err) {
-    console.error('Receipt confirmation failed for ' + submissionId + ': ' + err);
+    console.error('Receipt confirmation failed for ' + submissionId + ' [' + stage + ']: ' + err);
     return {
       ok: true, submissionId: submissionId, receiptSaved: true, confirmationEmailSent: false,
       message: 'Your receipt is saved, but we could not send your confirmation email. Please retry or contact ' + CONFIG.CONTACT_EMAIL + '.',
@@ -736,9 +814,10 @@ function retryPendingReceiptConfirmations() {
 
 /** Run once manually after updating the script to authorize email, image fetching and PDF conversion. Sends no email. */
 function authorizeConfirmationEmail() {
-  const html = confirmationPdfHtml_([['Full name', 'Setup preview']], confirmationImage_(CONFIG.CONFIRMATION_LOGO_URL), confirmationImage_(CONFIG.CONFIRMATION_BANNER_URL));
-  const pdf = HtmlService.createHtmlOutput(html).getBlob().getAs('application/pdf');
-  console.log('Confirmation PDF ready (' + pdf.getBytes().length + ' bytes). Remaining email recipients today: ' + MailApp.getRemainingDailyQuota());
+  confirmationSenderOptions_();
+  const quota = MailApp.getRemainingDailyQuota();
+  const pdf = confirmationPdf_([['Full name', 'Setup preview']], 'confirmation-preview.pdf');
+  console.log('Confirmation sender ' + CONFIG.CONFIRMATION_FROM + ' is authorized. PDF ready (' + pdf.getBytes().length + ' bytes). Remaining email recipients today: ' + quota);
 }
 
 function sendEmails_(d, submissionId) {

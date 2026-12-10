@@ -205,7 +205,9 @@ Apps Script authorization and actual Drive/Sheets operations must also be checke
 ## Confirmation email and PDF after receipt upload
 
 The attendee confirmation is sent **after the PDF receipt has been saved**, to the email address
-on that registration row. The attachment includes the WACCI logo and Pucón waterfront image.
+on that registration row. The attachment includes the WACCI logo and Pucón waterfront image when
+they are available. If the branding files or branded PDF conversion fail, Apps Script still
+sends a PDF with the registration details.
 The website then shows a thank-you view and the registered email address; it removes the QR and
 upload form and allows registering another person. The website says the email was sent only when
 Apps Script records when Gmail accepts the confirmation for sending. Inbox delivery is not tracked.
@@ -232,9 +234,9 @@ To activate this update:
 3. Save. In the dropdown next to **Run**, choose **setupSheet**, then click **Run**.
    This appends **Confirmation Email Sent At** without changing existing registrations.
    Accept the new permissions for sending mail and fetching the branding images.
-4. To check PDF conversion and permissions without sending an email, optionally select
-   **authorizeConfirmationEmail** and click **Run**. The log should report a PDF byte count
-   and remaining recipient quota.
+4. From the account that runs the web app, select **installReceiptConfirmationRetry** and click
+   **Run** once. This checks the Gmail sender and PDF conversion, then installs the five-minute
+   retry trigger. The setup log reports the configured sender, PDF size and remaining quota.
 5. **Deploy → Manage deployments → pencil → Version: New version → Deploy**.
    Update the existing deployment; the `/exec` URL stays the same.
 6. Publish the website changes as usual. Test the process with an email account you control:
@@ -243,9 +245,17 @@ To activate this update:
 
 The internal sent timestamp makes ordinary retries idempotent. If mail sending or PDF creation
 fails, the receipt remains saved and the thank-you view offers **Retry confirmation email**.
-A retry authenticates against the same registration and does not upload another receipt.
+After closing the tab, attendees can open **Resume receipt upload or request confirmation**,
+enter the registered email and choose **Request confirmation email**. If a receipt is saved and
+the confirmation is pending, Apps Script queues it. A retry uses the existing receipt.
 The email sender is the Google account that executes the Apps Script deployment; replies go to
 `CONFIG.CONTACT_EMAIL`. Google mail/PDF conversion quotas still apply.
+
+For a pending confirmation, look for `Receipt confirmation failed` and the registration
+reference in **Executions**. The log identifies the step that failed. If Gmail accepted the
+message, check the sender's **Sent** folder and any delivery failure notice. For a Microsoft 365
+recipient, the recipient's mail administrator can use Exchange Online message trace to check
+for rejection or quarantine.
 
 Brand assets are configured through `CONFIRMATION_LOGO_URL` and `CONFIRMATION_BANNER_URL`.
 Keep these URLs accessible to Apps Script. The local example in
@@ -254,4 +264,4 @@ attendee information; it is a layout preview, not an actual registration or rece
 
 ### Verify receipt recovery after deployment
 
-Publish a new version of the active Apps Script deployment using the updated script, then publish the website. With a test registration that has no receipt, reopen the registration page and choose **Resume receipt upload** under Notes. Enter the registered email and confirm that the existing payment step opens directly and saves a PDF to the original row. Check that an unknown email or a registration with a saved receipt cannot reopen the payment step.
+Publish a new version of the active Apps Script deployment using the updated script, then publish the website. With a test registration that has no receipt, reopen the registration page and expand **Resume receipt upload or request confirmation** under Notes. Enter the registered email and choose **Continue to payment and receipt**. Confirm that the existing payment step opens directly and saves a PDF to the original row. Check that an unknown email or a registration with a saved receipt cannot reopen the payment step.

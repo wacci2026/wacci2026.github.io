@@ -11,7 +11,7 @@ for (const filename of ['Code.gs', 'Code.faster.gs']) {
     const rows = [];
     const files = [];
     const sentEmails = [];
-    const settings = { failMail: false, quota: 100 };
+    const settings = { failMail: false, quota: 100, aliases: ['wacci2026@gmail.com'], imageStatus: 200, failBrandedPdf: false };
     const cache = new Map();
     const properties = new Map([['RECEIPT_FOLDER_ID', 'private-folder']]);
     const sheet = {
@@ -31,14 +31,17 @@ for (const filename of ['Code.gs', 'Code.faster.gs']) {
       MailApp: { getRemainingDailyQuota: () => settings.quota, sendEmail: options => { if (settings.failMail) throw new Error('Temporary mail failure'); sentEmails.push(options); } },
       Session: { getEffectiveUser: () => ({ getEmail: () => 'deployer@example.test' }) },
       GmailApp: {
-        getAliases: () => ['wacci2026@gmail.com'],
+        getAliases: () => settings.aliases,
         sendEmail: (to, subject, body, options) => {
           if (settings.failMail) throw new Error('Temporary mail failure');
           sentEmails.push({ to, subject, body, ...options });
         },
       },
-      UrlFetchApp: { fetch: () => ({ getResponseCode: () => 200, getBlob: () => ({ getContentType: () => 'image/png', getBytes: () => [137,80,78,71] }) }) },
-      HtmlService: { createHtmlOutput: html => ({ getBlob: () => ({ getAs: type => ({ html, type, setName(name) { this.name = name; return this; } }) }) }) },
+      UrlFetchApp: { fetch: () => ({ getResponseCode: () => settings.imageStatus, getBlob: () => ({ getContentType: () => 'image/png', getBytes: () => [137,80,78,71] }) }) },
+      HtmlService: { createHtmlOutput: html => ({ getBlob: () => ({ getAs: type => {
+        if (settings.failBrandedPdf && html.includes('<img')) throw new Error('Branding conversion failed');
+        return { html, type, setName(name) { this.name = name; return this; } };
+      } }) }) },
       console: { log() {}, warn() {}, error() {} },
       LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
       CacheService: { getScriptCache: () => ({ get: key => cache.get(key), put: (key, value) => cache.set(key, value) }) },
@@ -201,6 +204,55 @@ for (const filename of ['Code.gs', 'Code.faster.gs']) {
     assert.equal(b.sentEmails.length, 1);
     assert.ok(b.value('Confirmation Email Sent At'));
     assert.equal(b.fileCount(), 1);
+  });
+
+  test(`${filename}: a previously saved receipt can request its pending email without uploading again`, () => {
+    const b = backend();
+    const registration = b.context.saveRegistration_(base, '');
+    const upload = { ...registration, saveOnly: true, receiptBase64: Buffer.from('%PDF-1.4\nSaved receipt').toString('base64') };
+    assert.equal(b.context.uploadReceipt_(upload).receiptSaved, true);
+    b.context.PropertiesService.getScriptProperties().deleteProperty('confirmation_pending_' + registration.submissionId);
+    function request(email) {
+      return b.context.doPost({ postData: { type: 'text/plain', contents: JSON.stringify({ action: 'requestReceiptConfirmation', email }) } });
+    }
+    const unknown = request('unknown@example.com');
+    assert.deepEqual(request(base.email), unknown);
+    assert.equal(b.sentEmails.length, 0);
+    b.context.retryPendingReceiptConfirmations();
+    assert.equal(b.sentEmails.length, 1);
+    assert.deepEqual(request(base.email), unknown);
+    b.context.retryPendingReceiptConfirmations();
+    assert.equal(b.sentEmails.length, 1);
+    assert.equal(b.fileCount(), 1);
+  });
+
+  test(`${filename}: branding failures still send a confirmation with the PDF`, () => {
+    for (const settings of [{ imageStatus: 503 }, { failBrandedPdf: true }]) {
+      const b = backend();
+      Object.assign(b.settings, settings);
+      const registration = b.context.saveRegistration_(base, '');
+      const upload = { ...registration, receiptBase64: Buffer.from('%PDF-1.4\nReceipt').toString('base64') };
+      assert.equal(b.context.uploadReceipt_(upload).confirmationEmailSent, true);
+      const [attachment] = b.sentEmails[0].attachments;
+      assert.equal(attachment.type, 'application/pdf');
+      assert.match(attachment.html, /Ada Lovelace/);
+      assert.doesNotMatch(attachment.html, /<img/);
+    }
+  });
+
+  test(`${filename}: preflight catches a missing sender alias and a worker retries after it is fixed`, () => {
+    const b = backend();
+    b.settings.aliases = [];
+    assert.throws(() => b.context.authorizeConfirmationEmail(), /verified Gmail send-as/);
+    const registration = b.context.saveRegistration_(base, '');
+    const upload = { ...registration, receiptBase64: Buffer.from('%PDF-1.4\nReceipt').toString('base64') };
+    assert.equal(b.context.uploadReceipt_(upload).confirmationEmailSent, false);
+    assert.equal(b.sentEmails.length, 0);
+    assert.ok(b.value('Payment Receipt PDF'));
+    b.settings.aliases = ['WACCI2026@gmail.com'];
+    b.context.retryPendingReceiptConfirmations();
+    assert.equal(b.sentEmails.length, 1);
+    assert.equal(b.sentEmails[0].from, 'WACCI2026@gmail.com');
   });
 
   test(`${filename}: attendee HTML escapes supplied names`, () => {

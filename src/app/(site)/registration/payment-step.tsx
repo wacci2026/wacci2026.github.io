@@ -28,16 +28,22 @@ export default function PaymentStep({ submissionId, receiptToken, email, onRegis
         signal: controller.signal,
       });
       const result = await response.json();
-      if (!result.ok) throw new Error(result.message || 'The receipt could not be saved. Please try again.');
+      if (!result.ok) {
+        setError(result.message || (receiptBase64
+          ? 'The receipt could not be saved. Please try again.'
+          : 'The confirmation request could not be completed. Please try again.'));
+        return;
+      }
       setSaved(true);
       setEmailSent(result.confirmationEmailSent === true);
       confirmationPending = result.confirmationPending === true;
-    } catch (err) {
-      setError(err instanceof Error && err.name !== 'AbortError'
-        ? err.message
-        : receiptBase64
-          ? 'The server did not confirm the receipt upload in time. Please retry with the same PDF.'
-          : 'Your receipt is saved. The server did not confirm email delivery in time.');
+      if (!result.confirmationEmailSent && !confirmationPending) {
+        setError('The confirmation email has not been marked as sent. You can retry without uploading your receipt again.');
+      }
+    } catch {
+      setError(receiptBase64
+        ? 'The server did not confirm the receipt upload. Please retry with the same PDF.'
+        : 'The server did not confirm that the email was sent. You can retry without uploading your receipt again.');
     } finally {
       clearTimeout(timeout);
       setUploading(false);
@@ -86,10 +92,12 @@ export default function PaymentStep({ submissionId, receiptToken, email, onRegis
         <h2 className="text-2xl md:text-3xl font-extrabold text-primary-600">Thank you for registering!</h2>
         <p>Your registration and receipt have been received. We look forward to welcoming you to WACCI 2026 in Pucón.</p>
         {emailSent ? (
-          <p>A confirmation email with your registration details and a PDF attachment has been sent to <strong>{email}</strong>. Please check your inbox and spam folder.</p>
+          <p>The confirmation email with your PDF was submitted to Gmail for delivery to <strong>{email}</strong>. Please check your inbox and junk folder.</p>
         ) : (
           <div className="space-y-3">
-            {error && <p role="alert" className="text-red-600">{error}</p>}
+            {uploading
+              ? <p role="status">Sending the confirmation email to <strong>{email}</strong>…</p>
+              : error && <p role="alert" className="text-red-600">{error}</p>}
             <button type="button" disabled={uploading} onClick={() => submitReceipt()} className="rounded-xl bg-primary-500 px-5 py-3 font-semibold text-white disabled:opacity-60">
               {uploading ? 'Sending confirmation…' : 'Retry confirmation email'}
             </button>
