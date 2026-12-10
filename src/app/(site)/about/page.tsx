@@ -154,24 +154,27 @@ const partnerItems = [
 
 const sponsorItems = [
   {
-    name: "Optica",
-    imageUrl: withBasePath("/sponsors/logo_optica_knockout_rgb_300dpi.png"),
-  },
-  {
-    name: "Air Force Research Laboratory",
-    imageUrl: withBasePath("/sponsors/Air_Force_Research_Laboratory.png"),
-  },
-  {
-    name: "United States Army",
-    imageUrl: withBasePath("/sponsors/Logo_of_the_United_States_Army.svg.webp"),
-  },
-  {
-    name: "Office of Naval Research",
-    imageUrl: withBasePath("/sponsors/logo.png"),
-  },
-  {
     name: "Thorlabs",
     imageUrl: withBasePath("/sponsors/logo_red_rgb.svg"),
+  },
+  {
+    name: "ETT Transferencia de Tecnologías",
+    imageUrl: withBasePath("/sponsors/ETT-color.png"),
+    href: "https://ett.cl/",
+  },
+  {
+    name: "Agencia Nacional de Investigación y Desarrollo",
+    imageUrl: withBasePath("/sponsors/anid.jpeg"),
+    href: "https://www.chileatiende.gob.cl/instituciones/anid",
+  },
+  {
+    name: "Laboratorio de Optoelectrónica (Optolab)",
+    imageUrl: withBasePath("/sponsors/optolab-black.png"),
+    href: "https://optolab.pucv.cl/",
+  },
+  {
+    name: "Information Processing Laboratory",
+    imageUrl: withBasePath("/sponsors/590427968_17901171462328557_3013907793823400495_n.jpg"),
   },
 ];
 
@@ -326,6 +329,7 @@ function CommitteeSection({
 }
 
 type SupportItem = {
+  href?: string;
   name: string;
   initials?: string;
   imageUrl?: string;
@@ -389,7 +393,13 @@ function SupportGrid({
               )}
             </div>
             <h4 className="text-base font-bold leading-snug text-gray-900">
-              {item.name}
+              {item.href ? (
+                <a href={item.href} className="underline underline-offset-4 hover:text-primary-700">
+                  {item.name}
+                </a>
+              ) : (
+                item.name
+              )}
             </h4>
           </motion.article>
         ))}
