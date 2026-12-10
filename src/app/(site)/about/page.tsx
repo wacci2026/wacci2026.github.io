@@ -156,6 +156,7 @@ const sponsorItems = [
   {
     name: "Thorlabs",
     imageUrl: withBasePath("/sponsors/logo_red_rgb.svg"),
+    href: "https://www.thorlabs.com/",
   },
   {
     name: "ETT Transferencia de Tecnologías",
@@ -175,6 +176,7 @@ const sponsorItems = [
   {
     name: "Information Processing Laboratory",
     imageUrl: withBasePath("/sponsors/590427968_17901171462328557_3013907793823400495_n.jpg"),
+    href: "https://somos.ufro.cl/wp-content/uploads/2025/11/Layout-Feria-de-Investigacion-UFRO-2025_v4.pdf#page=4",
   },
 ];
 
