@@ -146,6 +146,7 @@ export const programDays: ProgramDay[] = [
 
 // Titles are keyed by presenter. Lookup ignores accents and case.
 const talkTitles: Record<string, string> = {
+  'Sebastián Godoy': 'An Overview of Computer Vision for Biomedical & Telecommunication Applications',
   'Exequiel Oliva':
     'Physics-Guided Diffractive Wavefront Coding for Multispectral Extended Depth-of-Field Imaging',
   'Rodrigo Muñoz': 'Progress on Deep Fourier Holographic Wavefront Sensors',
