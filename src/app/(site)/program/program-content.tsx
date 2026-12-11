@@ -204,7 +204,7 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
                   <span className="mt-1 block text-sm text-primary-50">Scan the QR code to make your selection.</span>
                 </figcaption>
                 <Image
-                  src={withBasePath('/dinner/qr_new.jpeg')}
+                  src={withBasePath('/dinner/qr_new.jpeg?v=2203f7c090ca')}
                   alt="Gala Dinner QR code"
                   width={1024}
                   height={1024}

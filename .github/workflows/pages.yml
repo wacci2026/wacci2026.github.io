@@ -54,23 +54,28 @@ jobs:
           target.write_bytes(image)
           PY
 
-      # Encode the JPEG with gzip -c public/dinner/qr_new.jpeg | base64 -w 0.
+      # Encode with gzip -cn public/dinner/qr_new.jpeg | base64 -w 0.
+      # Store the first 32768 characters in DINNER_QR_GZIP_BASE64 and the rest in DINNER_QR_GZIP_BASE64_TAIL.
       - name: Restore dinner QR from deployment secret
         env:
           DINNER_QR_GZIP_BASE64: ${{ secrets.DINNER_QR_GZIP_BASE64 }}
+          DINNER_QR_GZIP_BASE64_TAIL: ${{ secrets.DINNER_QR_GZIP_BASE64_TAIL }}
         run: |
           python3 - <<'PY'
           import base64
           import gzip
+          import hashlib
           import os
           from pathlib import Path
 
-          encoded = os.environ.get("DINNER_QR_GZIP_BASE64", "").strip()
-          if not encoded:
-              raise SystemExit("Missing DINNER_QR_GZIP_BASE64 Actions secret. Configure it before deploying the dinner menu.")
-          image = gzip.decompress(base64.b64decode(encoded, validate=True))
-          if not image.startswith(b"\xff\xd8\xff"):
-              raise SystemExit("DINNER_QR_GZIP_BASE64 must contain a gzip-compressed, base64-encoded JPEG.")
+          encoded_head = os.environ.get("DINNER_QR_GZIP_BASE64", "").strip()
+          encoded_tail = os.environ.get("DINNER_QR_GZIP_BASE64_TAIL", "").strip()
+          if not encoded_head or not encoded_tail:
+              raise SystemExit("Configure both dinner QR Actions secrets before deploying the dinner menu.")
+          image = gzip.decompress(base64.b64decode(encoded_head + encoded_tail, validate=True))
+          expected_sha256 = "2203f7c090caf6ddb5db43803d1b51c88f56eca1cb23a774de4fa083231d3918"
+          if hashlib.sha256(image).hexdigest() != expected_sha256:
+              raise SystemExit("The dinner QR Actions secrets do not contain the approved qr_new.jpeg. Update them before deploying.")
           Path("public/dinner/qr_new.jpeg").write_bytes(image)
           PY
 
