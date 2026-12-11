@@ -40,7 +40,7 @@ export const timeSlots: string[] = [
 
 const registration = (span: number): ProgramEvent => ({ kind: 'break', name: 'Registration', span });
 const coffee = (span: number): ProgramEvent => ({ kind: 'break', name: 'Coffee break', span });
-const lunch = (span: number): ProgramEvent => ({ kind: 'break', name: 'Lunch break', span });
+const lunch = (span: number): ProgramEvent => ({ kind: 'break', name: 'Lunch break (On your own)', span });
 const keynote = (n: number, name: string): ProgramEvent => ({ kind: 'keynote', label: `Keynote ${n}`, name, span: 3 });
 const oral = (name: string, span = 2): ProgramEvent => ({ kind: 'oral', label: 'Oral talk', name, span });
 const virtual = (name: string): ProgramEvent => ({ kind: 'virtual', label: 'Virtual talk', name, span: 2 });
