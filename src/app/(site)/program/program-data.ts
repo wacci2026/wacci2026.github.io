@@ -146,6 +146,7 @@ export const programDays: ProgramDay[] = [
 
 // Titles are keyed by presenter. Lookup ignores accents and case.
 const talkTitles: Record<string, string> = {
+  'Amit Ashok': 'High-contrast Imaging and Sensing at the Quantum Limit',
   'Sebastián Godoy': 'An Overview of Computer Vision for Biomedical & Telecommunication Applications',
   'Exequiel Oliva':
     'Physics-Guided Diffractive Wavefront Coding for Multispectral Extended Depth-of-Field Imaging',
@@ -170,7 +171,7 @@ const talkTitles: Record<string, string> = {
     'Standard Deviation of the Centroid as a Focus Metric for Event Cameras under Different Atmospheric Turbulence Conditions',
   'Felipe Guzmán': 'Neuro-Compressive Imaging',
   'Juan Pablo Staforelli':
-    'From optical traps to honey: a sweet journey through optics, machine vision and deep learning',
+    'What the camera cannot see: Inferring hidden variables with simple microscopes, from trapped colloids to pollen grains in Chilean honey',
   'Ariel Fernández':
     'Three Dimensional Reconstruction and Visualization in Computational Mueller Matrix Microscopy',
   'Nelson Díaz': 'Snapshot Imaging and Wavefront Coding in Higher Dimensions',
