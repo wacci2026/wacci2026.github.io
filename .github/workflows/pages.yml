@@ -54,7 +54,7 @@ jobs:
           target.write_bytes(image)
           PY
 
-      # Encode the original JPEG with gzip -c public/dinner/qr_dinner.jpeg | base64 -w 0.
+      # Encode the JPEG with gzip -c public/dinner/qr_new.jpeg | base64 -w 0.
       - name: Restore dinner QR from deployment secret
         env:
           DINNER_QR_GZIP_BASE64: ${{ secrets.DINNER_QR_GZIP_BASE64 }}
@@ -71,7 +71,7 @@ jobs:
           image = gzip.decompress(base64.b64decode(encoded, validate=True))
           if not image.startswith(b"\xff\xd8\xff"):
               raise SystemExit("DINNER_QR_GZIP_BASE64 must contain a gzip-compressed, base64-encoded JPEG.")
-          Path("public/dinner/qr_dinner.jpeg").write_bytes(image)
+          Path("public/dinner/qr_new.jpeg").write_bytes(image)
           PY
 
       - name: Build static site

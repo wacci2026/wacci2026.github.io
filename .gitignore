@@ -49,3 +49,4 @@ next-env.d.ts
 # Local payment QR (never commit)
 /public/local-payment/
 /public/dinner/qr_dinner.jpeg
+/public/dinner/qr_new.jpeg
