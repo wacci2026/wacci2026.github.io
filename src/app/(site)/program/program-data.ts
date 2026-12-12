@@ -151,12 +151,14 @@ const talkTitles: Record<string, string> = {
   'Exequiel Oliva':
     'Physics-Guided Diffractive Wavefront Coding for Multispectral Extended Depth-of-Field Imaging',
   'Rodrigo Muñoz': 'Progress on Deep Fourier Holographic Wavefront Sensors',
+  'Jorge Bacca': 'Algorithms for Modulo HDR and Phase Unwrapping',
   'Danny Luarte':
     'Digital spectral super-resolution analysis of diffuse-reflectance hyperspectral images of pelagic fish under spectral degradation scenarios',
   'Diego Garcia-Barajas':
     'Spatial Grad-Based View Selection for Distilled 3D Gaussian Splatting Reconstruction',
   'Luis Toscano':
     'Temporal Inversion of Dissipated Thermal Traces via Spatiotemporal Dynamics and Conditional Generative Priors',
+  'Mauro Dalla Mura': 'RGB-Guided Hyperspectral Super-Resolution',
   'Cristhian Rey Rueda':
     'PenumbraFormer: A Transformer-based Framework for Non-Line-of-Sight Object Tracking with an Active Corner Camera',
   'Josefa Silva':
