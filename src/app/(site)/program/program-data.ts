@@ -19,6 +19,7 @@ export interface ProgramEvent {
   /** Speaker name, or the event name for non-talk items. */
   name?: string;
   videoSrc?: string;
+  videoQrSrc?: string;
   menuSrc?: string;
   span: number;
 }
@@ -89,6 +90,7 @@ export const programDays: ProgramDay[] = [
         label: 'Social activity',
         name: 'Visit to Termas Pucón Indómito (on-site registration required)',
         videoSrc: '/termas/termas_pucon_video.mp4',
+        videoQrSrc: '/termas/qr-termas.jpeg',
         span: 18,
       },
       empty(2),

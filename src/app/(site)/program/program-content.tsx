@@ -122,7 +122,35 @@ function ActivityModal({
   );
 }
 
-function ActivityVideo({ title, src }: { title: string; src: string }) {
+function ActivityQrCard({
+  title,
+  description,
+  src,
+  alt,
+}: {
+  title: string;
+  description: string;
+  src: string;
+  alt: string;
+}) {
+  return (
+    <figure className="order-1 mx-auto w-full max-w-xs rounded-2xl bg-linear-to-br from-primary-800 via-primary-500 to-primary-400 p-5 text-center text-white shadow-md sm:order-2">
+      <figcaption className="mb-4">
+        <span className="block text-lg font-bold leading-tight">{title}</span>
+        <span className="mt-1 block text-sm text-primary-50">{description}</span>
+      </figcaption>
+      <Image
+        src={withBasePath(src)}
+        alt={alt}
+        width={1000}
+        height={1000}
+        className="h-auto w-full rounded-xl bg-white p-2"
+      />
+    </figure>
+  );
+}
+
+function ActivityVideo({ title, src, qrSrc }: { title: string; src: string; qrSrc?: string }) {
   const video = useRef<HTMLVideoElement>(null);
 
   return (
@@ -137,14 +165,24 @@ function ActivityVideo({ title, src }: { title: string; src: string }) {
       }}
       onClose={() => video.current?.pause()}
     >
-      <video
-        ref={video}
-        src={withBasePath(src)}
-        controls
-        playsInline
-        preload="none"
-        className="aspect-video max-h-[82dvh] w-full rounded-lg bg-black object-contain"
-      />
+      <div className={qrSrc ? 'grid items-start gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]' : undefined}>
+        <video
+          ref={video}
+          src={withBasePath(src)}
+          controls
+          playsInline
+          preload="none"
+          className="order-2 aspect-video max-h-[82dvh] w-full rounded-lg bg-black object-contain sm:order-1"
+        />
+        {qrSrc && (
+          <ActivityQrCard
+            title="Termas Pucón Indómito"
+            description="Scan the QR code for the visit."
+            src={qrSrc}
+            alt="QR code for the Termas Pucón Indómito visit"
+          />
+        )}
+      </div>
     </ActivityModal>
   );
 }
@@ -185,7 +223,11 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
         {event.name}
       </span>
       {event.videoSrc && (
-        <ActivityVideo title={event.name ?? 'Activity video'} src={event.videoSrc} />
+        <ActivityVideo
+          title={event.name ?? 'Activity video'}
+          src={event.videoSrc}
+          qrSrc={event.videoQrSrc}
+        />
       )}
       {event.menuSrc && (
         <div className="absolute bottom-1 left-2 [&>button]:mt-0 [&>button]:py-0.5">
@@ -198,19 +240,12 @@ function EventCell({ event, slot }: { event: ProgramEvent; slot: number }) {
                 height={1280}
                 className="order-2 h-auto w-full rounded-lg sm:order-1"
               />
-              <figure className="order-1 mx-auto w-full max-w-xs rounded-2xl bg-linear-to-br from-primary-800 via-primary-500 to-primary-400 p-5 text-center text-white shadow-md sm:order-2">
-                <figcaption className="mb-4">
-                  <span className="block text-lg font-bold leading-tight">Choose your dinner dish</span>
-                  <span className="mt-1 block text-sm text-primary-50">Scan the QR code to make your selection.</span>
-                </figcaption>
-                <Image
-                  src={withBasePath('/dinner/qr_new.jpeg?v=2203f7c090ca')}
-                  alt="Gala Dinner QR code"
-                  width={1024}
-                  height={1024}
-                  className="h-auto w-full rounded-xl bg-white p-2"
-                />
-              </figure>
+              <ActivityQrCard
+                title="Choose your dinner dish"
+                description="Scan the QR code to make your selection."
+                src="/dinner/qr_new.jpeg?v=2203f7c090ca"
+                alt="Gala Dinner QR code"
+              />
             </div>
           </ActivityModal>
         </div>
