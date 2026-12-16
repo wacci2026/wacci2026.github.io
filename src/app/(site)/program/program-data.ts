@@ -171,6 +171,7 @@ const talkTitles: Record<string, string> = {
     'Improving Wavefront Reconstruction in Free-Space Optical Communications Through a Deep Learning-Based Pyramid Wavefront Sensor',
   'Dario Pérez':
     'Direct testing of turbulence statistics with kilohertz complex-field reconstruction',
+  'Hoover Rueda-Chacón': 'Computational Hyperspectral Thermal Perception',
   'Vladimir Cisternas':
     'Standard Deviation of the Centroid as a Focus Metric for Event Cameras under Different Atmospheric Turbulence Conditions',
   'Felipe Guzmán': 'Neuro-Compressive Imaging',
